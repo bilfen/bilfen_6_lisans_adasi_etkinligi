@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lisans Adası: Kodlama Yolculuğu</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js (Ses Efektleri) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Fredoka & Nunito (Öğrenci dostu, okunaklı ve eğlenceli yazı tipleri) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Genel Yazı Tipi ve Tema Ayarları */
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #1e3a8a 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Oyun Tahtası (Okyanus ve Ada Izgarası) */
+    .game-board {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      box-shadow: inset 0 0 25px rgba(12, 74, 110, 0.35), 0 12px 30px rgba(0, 0, 0, 0.25);
+      border: 4px solid #bae6fd;
+    }
+
+    .grid-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 0.65rem;
+      transition: transform 0.2s ease, background-color 0.25s ease;
+    }
+
+    /* Yürünebilir Yol Hücresi */
+    .cell-path {
+      background: rgba(255, 255, 255, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+    }
+
+    /* Engel Hücresi (Kaya / Girdap) */
+    .cell-obstacle {
+      background: rgba(15, 23, 42, 0.28);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+    }
+
+    /* Aktif Hedef (İstasyon) Parlama Animasyonu */
+    @keyframes pulseTarget {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(250, 204, 21, 0);
+        transform: scale(1.05);
+      }
+    }
+
+    .cell-active-target {
+      background: linear-gradient(135deg, #fef08a 0%, #facc15 100%);
+      border: 2.5px solid #ffffff;
+      animation: pulseTarget 1.5s infinite;
+      z-index: 5;
+    }
+
+    /* Lisans Adası (Final Hedefi) */
+    .cell-island {
+      background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+      border: 2.5px solid #fef08a;
+      box-shadow: 0 0 18px rgba(74, 222, 128, 0.7);
+    }
+
+    /* Karakter Katmanı ve Yumuşak Hareket */
+    #player-sprite {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 20;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .bot-float {
+      animation: floatBob 2s ease-in-out infinite;
+    }
+
+    /* Hata / Çarpma Sarsılma Animasyonu */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    /* 3D Oyun Butonu Efektleri */
+    .btn-game {
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    }
+    .btn-game:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Çalışan Kod Bloğu Vurgusu */
+    .code-block-running {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 3px #facc15, 0 6px 14px rgba(0, 0, 0, 0.25);
+      z-index: 10;
+    }
+
+    /* Pop-up Giriş Animasyonu */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.85) translateY(15px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop {
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Yıldız Parlama Animasyonu */
+    @keyframes starPop {
+      0% { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+      60% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+    .star-earned {
+      animation: starPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Konfeti Parçacıkları */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 14px;
+      top: -20px;
+      z-index: 100;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to {
+        transform: translateY(110vh) rotate(720deg);
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-start p-2 sm:p-4 md:p-6">
+
+  <!-- ÜST BİLGİ ÇUBUĞU (HEADER) -->
+  <header class="w-full max-w-6xl bg-white/95 backdrop-blur-md rounded-2xl shadow-xl p-3 sm:p-4 mb-4 border-2 border-sky-200 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md shrink-0">
+        🏝️
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-sky-900 leading-tight">Lisans Adası: Kodlama Yolculuğu</h1>
+        <p class="text-xs sm:text-sm text-sky-700 font-extrabold leading-snug">6. Sınıf BTY Dersi • Kullanım Haklarına Göre Lisans Türleri</p>
+        <p class="text-[11px] sm:text-xs font-extrabold text-indigo-700 tracking-wide">🏫 Bilfen Eğitim Kurumları</p>
+      </div>
+    </div>
+
+    <!-- İlerleme ve Kontroller -->
+    <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5 flex items-center gap-2">
+        <span class="text-xs sm:text-sm font-bold text-sky-800">Görev:</span>
+        <span id="header-progress" class="font-display text-base sm:text-lg font-bold text-orange-600">1 / 6</span>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5" title="Toplam Yıldız">
+        <span class="text-sm">⭐</span>
+        <span id="header-stars" class="font-display text-base sm:text-lg font-bold text-amber-600">0 / 18</span>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5" title="Toplam Puan">
+        <span class="text-sm">🏅</span>
+        <span id="header-score" class="font-display text-base sm:text-lg font-bold text-emerald-600">0</span>
+      </div>
+      <button id="btn-sound" onclick="toggleSound()" title="Sesi Aç/Kapat" class="btn-game bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl px-3 py-2 text-lg border border-slate-300">
+        🔊
+      </button>
+      <button onclick="openHelpModal()" title="Nasıl Oynanır?" class="btn-game bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-xl px-3 py-2 text-sm font-bold border border-sky-300">
+        ❓ Yardım
+      </button>
+    </div>
+  </header>
+
+  <!-- TOPLANAN LİSANSLAR ROZET ÇUBUĞU -->
+  <section class="w-full max-w-6xl mb-4">
+    <div id="license-badges" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+      <!-- JavaScript ile 6 lisans rozeti buraya doldurulacak -->
+    </div>
+  </section>
+
+  <!-- ANA OYUN ALANI (SOL: HARİTA, SAĞ: KODLAMA PANELİ) -->
+  <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+
+    <!-- SOL BÖLÜM: GENİŞLETİLMİŞ KODLAMA HARİTASI (10x7 IZGARA) -->
+    <section class="lg:col-span-7 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-3 sm:p-5 border-2 border-sky-200">
+      <!-- Harita Üst Durum Mesajı -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-300">
+            🔒 Soru Bekleniyor
+          </span>
+          <span id="loop-req-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-extrabold bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-300">
+            🔁 Döngü Şartı Var!
+          </span>
+          <span id="mission-instruction" class="text-sm sm:text-base font-bold text-slate-700">
+            Kodlama hakkı kazanmak için lisans sorusunu çöz!
+          </span>
+        </div>
+        <button id="btn-reopen-question" onclick="openQuestionModal()" class="hidden btn-game bg-amber-400 hover:bg-amber-500 text-amber-950 text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-xl">
+          📩 Soruyu Aç
+        </button>
+      </div>
+
+      <!-- Harita Izgarası Kapsayıcısı (10x7) -->
+      <div class="relative w-full">
+        <div id="game-grid" class="game-board relative grid grid-cols-10 gap-1 sm:gap-1.5 p-2 sm:p-2.5 rounded-2xl w-full">
+          <!-- 10x7 = 70 hücre JS ile oluşturulacak -->
+          <!-- Karakter (Robi) Sprite -->
+          <div id="player-sprite" aria-label="Robi Karakteri">
+            <div id="bot-inner" class="bot-float w-4/5 h-4/5 flex items-center justify-center">
+              <!-- Sevimli Robot SVG -->
+              <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md">
+                <!-- Anten -->
+                <line x1="32" y1="6" x2="32" y2="16" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="32" cy="6" r="4.5" fill="#ef4444"/>
+                <!-- Gövde / Kafa -->
+                <rect x="12" y="16" width="40" height="34" rx="10" fill="#ffffff" stroke="#1e3a8a" stroke-width="3.5"/>
+                <!-- Ekran Yüzü -->
+                <rect x="18" y="23" width="28" height="17" rx="5" fill="#0f172a"/>
+                <!-- Gözler -->
+                <circle cx="26" cy="31" r="3.5" fill="#38bdf8"/>
+                <circle cx="38" cy="31" r="3.5" fill="#38bdf8"/>
+                <!-- Gülümseme -->
+                <path d="M 28 36 Q 32 39 36 36" stroke="#4ade80" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Kulaklar -->
+                <rect x="6" y="26" width="6" height="12" rx="3" fill="#f97316"/>
+                <rect x="52" y="26" width="6" height="12" rx="3" fill="#f97316"/>
+                <!-- Ayaklar / Tekerlekler -->
+                <rect x="19" y="50" width="9" height="7" rx="3" fill="#334155"/>
+                <rect x="36" y="50" width="9" height="7" rx="3" fill="#334155"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Harita Gösterge (Lejant) -->
+      <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-between gap-2 text-xs font-bold text-slate-600 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+        <span class="flex items-center gap-1"><span class="text-base">🤖</span> Robi (Başlangıç: Sol Alt)</span>
+        <span class="flex items-center gap-1"><span class="text-base">🔑</span> Sıradaki Hedef</span>
+        <span class="flex items-center gap-1"><span class="text-base">🪨</span> Engel (Geçilemez)</span>
+        <span class="flex items-center gap-1"><span class="text-base">🏝️</span> Lisans Adası (Sağ Üst)</span>
+      </div>
+    </section>
+
+    <!-- SAĞ BÖLÜM: BLOK KODLAMA PANELİ -->
+    <section class="lg:col-span-5 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-4 sm:p-5 border-2 border-sky-200 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-xl font-bold text-sky-900 flex items-center gap-2">
+            <span>💻</span> Kodlama Paneli
+          </h2>
+          <p id="coding-subtitle" class="text-xs sm:text-sm text-slate-500 font-semibold">
+            Doğru cevap verince kod blokları aktif olacak.
+          </p>
+        </div>
+        <span id="step-counter" class="bg-sky-100 text-sky-800 text-xs font-extrabold px-2.5 py-1 rounded-lg">
+          0 Blok
+        </span>
+      </div>
+
+      <!-- Yön Kod Blokları (Palet) -->
+      <div>
+        <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">1. Tek Adım Komut Blokları:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="cmd-up" onclick="addCommand('UP', 1)" disabled class="btn-game bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-500 hover:to-sky-700 text-white font-display text-sm sm:text-base py-2.5 px-3 rounded-2xl flex items-center justify-center gap-2">
+            <span class="text-lg">⬆️</span> Yukarı Git
+          </button>
+          <button id="cmd-down" onclick="addCommand('DOWN', 1)" disabled class="btn-game bg-gradient-to-b from-indigo-400 to-indigo-600 hover:from-indigo-500 hover:to-indigo-700 text-white font-display text-sm sm:text-base py-2.5 px-3 rounded-2xl flex items-center justify-center gap-2">
+            <span class="text-lg">⬇️</span> Aşağı Git
+          </button>
+          <button id="cmd-left" onclick="addCommand('LEFT', 1)" disabled class="btn-game bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-white font-display text-sm sm:text-base py-2.5 px-3 rounded-2xl flex items-center justify-center gap-2">
+            <span class="text-lg">⬅️</span> Sola Git
+          </button>
+          <button id="cmd-right" onclick="addCommand('RIGHT', 1)" disabled class="btn-game bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-display text-sm sm:text-base py-2.5 px-3 rounded-2xl flex items-center justify-center gap-2">
+            <span class="text-lg">➡️</span> Sağa Git
+          </button>
+        </div>
+      </div>
+
+      <!-- Döngü (Tekrarla) Bloğu Oluşturucu -->
+      <div id="loop-panel" class="bg-fuchsia-50 border-2 border-fuchsia-200 rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-800 flex items-center gap-1">
+            <span>🔁</span> Döngü (Tekrarla) Bloğu:
+          </p>
+          <span id="loop-hint-tag" class="text-[11px] font-bold text-fuchsia-600">Son 3 bölümde zorunlu!</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-white border border-fuchsia-300 rounded-xl px-2 py-1 gap-1.5">
+            <label for="loop-count" class="text-xs font-extrabold text-fuchsia-900">Tekrar:</label>
+            <select id="loop-count" disabled class="bg-fuchsia-100 text-fuchsia-900 font-display font-bold text-sm rounded-lg px-2 py-1 focus:outline-none">
+              <option value="2">2 kez</option>
+              <option value="3" selected>3 kez</option>
+              <option value="4">4 kez</option>
+              <option value="5">5 kez</option>
+              <option value="6">6 kez</option>
+            </select>
+          </div>
+          <div class="flex items-center bg-white border border-fuchsia-300 rounded-xl px-2 py-1 gap-1.5">
+            <label for="loop-dir" class="text-xs font-extrabold text-fuchsia-900">Yön:</label>
+            <select id="loop-dir" disabled class="bg-fuchsia-100 text-fuchsia-900 font-bold text-sm rounded-lg px-2 py-1 focus:outline-none">
+              <option value="UP">⬆️ Yukarı</option>
+              <option value="DOWN">⬇️ Aşağı</option>
+              <option value="LEFT">⬅️ Sola</option>
+              <option value="RIGHT" selected>➡️ Sağa</option>
+            </select>
+          </div>
+          <button id="btn-add-loop" onclick="addLoopCommand()" disabled class="btn-game flex-1 bg-gradient-to-b from-fuchsia-500 to-purple-600 hover:from-fuchsia-600 hover:to-purple-700 text-white font-display text-sm py-2 px-3 rounded-xl">
+            ➕ Döngü Ekle
+          </button>
+        </div>
+      </div>
+
+      <!-- Kod Dizisi Alanı (Workspace) -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500">2. Kod Dizisi (Silmek için bloğa tıkla):</p>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-undo" onclick="undoCommand()" disabled class="btn-game bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold px-2.5 py-1 rounded-lg border border-slate-300">
+              ↩️ Geri Al
+            </button>
+            <button id="btn-clear" onclick="clearCommands()" disabled class="btn-game bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-extrabold px-2.5 py-1 rounded-lg border border-rose-300">
+              🗑️ Temizle
+            </button>
+          </div>
+        </div>
+
+        <div id="code-queue" class="min-h-[96px] max-h-44 overflow-y-auto bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl p-2.5 flex flex-wrap content-start gap-2">
+          <p class="w-full text-center text-slate-400 text-sm font-semibold my-auto">Henüz komut eklenmedi...</p>
+        </div>
+      </div>
+
+      <!-- Geri Bildirim Kutusu -->
+      <div id="feedback-box" class="hidden rounded-2xl p-3 text-sm font-bold border flex items-center gap-2.5">
+        <span id="feedback-icon" class="text-xl shrink-0">💡</span>
+        <span id="feedback-text"></span>
+      </div>
+
+      <!-- Kodu Çalıştır Butonu -->
+      <button id="btn-run" onclick="runCode()" disabled class="w-full btn-game bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-display text-lg py-3.5 rounded-2xl flex items-center justify-center gap-2">
+        <span>▶️</span> Kodu Çalıştır!
+      </button>
+    </section>
+  </main>
+
+  <!-- POP-UP PENCERE 0: GİRİŞ / HOŞ GELDİN BİLGİLENDİRME PENCERESİ -->
+  <div id="welcome-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white w-full max-w-xl rounded-3xl shadow-2xl border-4 border-sky-300 overflow-hidden my-auto">
+      <div class="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 p-5 text-white text-center">
+        <div class="text-5xl mb-2">🤖🏝️💻</div>
+        <span class="inline-block bg-amber-400 text-amber-950 text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-1.5">
+          6. Sınıf BTY Dersi • Bilfen Eğitim Kurumları
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold">Lisans Adası'na Hoş Geldin!</h2>
+      </div>
+      <div class="p-5 sm:p-6 space-y-3 text-sm sm:text-base font-semibold text-slate-700">
+        <p class="text-slate-800 font-bold">
+          Merhaba genç kodlayıcı! Robotumuz <strong>Robi</strong>'nin sol alt köşeden başlayıp sağ üstteki <strong>Lisans Adası'na</strong> ulaşması için senin yardımına ihtiyacı var. İşte yapman gerekenler:
+        </p>
+        <ul class="space-y-2 text-sm">
+          <li class="flex items-start gap-2.5 bg-sky-50 p-2.5 rounded-xl border border-sky-100">
+            <span class="text-lg">📜</span>
+            <span>Ekrana gelen <strong>6 farklı yazılım lisans türü</strong> sorusunu doğru cevaplayarak kodlama görevi hakkı kazan.</span>
+          </li>
+          <li class="flex items-start gap-2.5 bg-amber-50 p-2.5 rounded-xl border border-amber-100">
+            <span class="text-lg">⭐</span>
+            <span>Yön bloklarını kullanarak Robi'yi hedefe ulaştır. <strong>En kısa yoldan</strong> çözersen <strong>3 yıldız</strong>, diğer çözümlerde <strong>2 yıldız</strong> kazanırsın!</span>
+          </li>
+          <li class="flex items-start gap-2.5 bg-fuchsia-50 p-2.5 rounded-xl border border-fuchsia-100">
+            <span class="text-lg">🔁</span>
+            <span><strong>Dikkat:</strong> Son 3 bölümde mutlaka <strong>Döngü (Tekrarla)</strong> bloğu kullanmalısın; döngü kullanmadan çözersen eksik yıldız alırsın.</span>
+          </li>
+        </ul>
+        <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border-l-4 border-emerald-500 p-3.5 rounded-r-xl text-emerald-900 text-sm font-bold italic">
+          💡 Unutma: Kodlama sadece bilgisayarlara komut vermek değil; algoritmik düşünmeyi öğrenmek, karşılaştığın problemlere yaratıcı çözümler üretmek ve geleceğin teknolojilerini tasarlamaktır!
+        </div>
+        <button onclick="startJourneyFromWelcome()" class="w-full btn-game bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-display text-lg py-3.5 rounded-2xl mt-2">
+          🚀 Göreve Başla!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP PENCERE 1: LİSANSLAR SORU PENCERESİ -->
+  <div id="question-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div id="question-card" class="modal-pop bg-white w-full max-w-xl rounded-3xl shadow-2xl border-4 border-sky-300 overflow-hidden">
+      <!-- Üst Banner -->
+      <div class="bg-gradient-to-r from-sky-500 to-indigo-600 p-4 sm:p-5 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div id="q-icon" class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shadow-inner">
+            📜
+          </div>
+          <div>
+            <span id="q-badge" class="text-xs font-extrabold uppercase tracking-wider bg-amber-400 text-amber-950 px-2.5 py-0.5 rounded-full">
+              Lisans Sorusu 1 / 6
+            </span>
+            <h3 class="text-lg sm:text-xl font-bold mt-0.5">Kodlama Hakkı Kazan!</h3>
+          </div>
+        </div>
+        <button onclick="closeQuestionModal()" title="Haritaya Göz At" class="bg-white/20 hover:bg-white/30 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold">
+          Haritaya Bak 🗺️
+        </button>
+      </div>
+
+      <!-- Soru ve Seçenekler -->
+      <div class="p-5 sm:p-6">
+        <p id="q-text" class="text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed mb-4">
+          Soru metni buraya gelecek...
+        </p>
+
+        <div id="q-options" class="space-y-2.5">
+          <!-- 3 seçenek JS ile buraya eklenecek -->
+        </div>
+
+        <!-- Soru Geri Bildirimi -->
+        <div id="q-feedback" class="hidden mt-4 p-4 rounded-2xl text-sm font-bold border"></div>
+
+        <!-- Kodlamaya Geç Butonu -->
+        <button id="btn-start-coding" onclick="startCodingPhase()" class="hidden w-full btn-game bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-display text-lg py-3.5 rounded-2xl mt-4">
+          💻 Kodlama Görevine Geç!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP PENCERE 1.5: BÖLÜM SONU YILDIZ DEĞERLENDİRME PENCERESİ -->
+  <div id="star-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="modal-pop bg-white w-full max-w-md rounded-3xl shadow-2xl border-4 border-amber-300 overflow-hidden text-center">
+      <div class="bg-gradient-to-r from-amber-400 to-orange-500 p-4 text-white">
+        <span id="star-modal-badge" class="text-xs font-extrabold uppercase tracking-wider bg-white/25 px-3 py-0.5 rounded-full">
+          Görev Tamamlandı!
+        </span>
+        <h3 id="star-modal-title" class="text-2xl font-bold mt-1">Harika Kodlama!</h3>
+      </div>
+      <div class="p-6">
+        <!-- Büyük Yıldız Gösterimi -->
+        <div id="star-modal-stars" class="flex items-center justify-center gap-3 text-5xl mb-4">
+          <!-- JS ile doldurulacak -->
+        </div>
+        <p id="star-modal-desc" class="text-sm sm:text-base font-bold text-slate-700 mb-3">
+          Açıklama
+        </p>
+        <div id="star-modal-details" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs sm:text-sm font-bold text-slate-600 space-y-1 mb-5">
+          <!-- Adım ve döngü bilgisi -->
+        </div>
+        <button id="btn-star-continue" onclick="continueAfterStarModal()" class="w-full btn-game bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-display text-lg py-3.5 rounded-2xl">
+          Devam Et ➡️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP PENCERE 2: FİNAL - LİSANSLAR ADASI ZAFER EKRANI -->
+  <div id="victory-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-4 border-amber-400 overflow-hidden my-auto">
+      <div class="bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 p-6 text-center text-white">
+        <div class="text-6xl mb-2">🏝️🏆🎉</div>
+        <h2 class="text-2xl sm:text-3xl font-bold">Tebrikler! Lisans Adası'na Ulaştın!</h2>
+        <p class="text-sm sm:text-base font-semibold text-amber-50 mt-1">
+          Robi tüm programların lisanslarına başarıyla ulaştı ve 6 lisans türünü öğrendin!
+        </p>
+      </div>
+      <div class="p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-5">
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-5 py-3 text-center">
+            <p class="text-xs font-extrabold text-amber-700 uppercase">Toplam Yıldız</p>
+            <p id="final-stars" class="font-display text-3xl font-bold text-amber-500">18 / 18 ⭐</p>
+          </div>
+          <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl px-5 py-3 text-center">
+            <p class="text-xs font-extrabold text-sky-700 uppercase">Toplam Puan</p>
+            <p id="final-score" class="font-display text-3xl font-bold text-sky-600">600</p>
+          </div>
+          <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-5 py-3 text-center">
+            <p class="text-xs font-extrabold text-emerald-700 uppercase">Tamamlanan Görev</p>
+            <p class="font-display text-3xl font-bold text-emerald-600">6 / 6</p>
+          </div>
+        </div>
+
+        <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-500 mb-2.5 text-center">
+          📚 Öğrendiğin Lisans Türleri Özeti
+        </h3>
+        <div id="victory-summary" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6 max-h-56 overflow-y-auto pr-1">
+          <!-- JS ile 6 lisans özeti doldurulacak -->
+        </div>
+
+        <button onclick="restartGame()" class="w-full btn-game bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-display text-lg py-3.5 rounded-2xl">
+          🔄 Oyunu Yeniden Oyna
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP PENCERE 3: NASIL OYNANIR (YARDIM) -->
+  <div id="help-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="modal-pop bg-white w-full max-w-lg rounded-3xl shadow-2xl border-4 border-sky-300 overflow-hidden">
+      <div class="bg-sky-600 p-4 text-white flex items-center justify-between">
+        <h3 class="text-xl font-bold flex items-center gap-2"><span>❓</span> Nasıl Oynanır?</h3>
+        <button onclick="closeHelpModal()" class="bg-white/20 hover:bg-white/30 rounded-xl px-3 py-1 font-bold text-sm">Kapat ✖</button>
+      </div>
+      <div class="p-5 space-y-3 text-sm sm:text-base font-semibold text-slate-700">
+        <div class="flex items-start gap-3 bg-sky-50 p-3 rounded-2xl">
+          <span class="text-2xl">1️⃣</span>
+          <p>Ekrana gelen <strong>Lisans Türü Sorusunu</strong> dikkatlice oku ve altındaki 3 seçenekten doğru olanı işaretle.</p>
+        </div>
+        <div class="flex items-start gap-3 bg-amber-50 p-3 rounded-2xl">
+          <span class="text-2xl">2️⃣</span>
+          <p>Doğru cevap verdiğinde <strong>Kodlama Görevi</strong> açılır! Yön bloklarını (⬆️⬇️⬅️➡️) sırayla ekleyerek Robi'yi parlayan <strong>🔑 hedefe</strong> ulaştır.</p>
+        </div>
+        <div class="flex items-start gap-3 bg-emerald-50 p-3 rounded-2xl">
+          <span class="text-2xl">3️⃣</span>
+          <p><strong>En kısa yoldan</strong> çözersen <strong>3 yıldız</strong>, diğer çözümlerde <strong>2 yıldız</strong> alırsın. Son 3 bölümde <strong>🔁 Döngü Bloğu</strong> kullanmayı unutma!</p>
+        </div>
+        <button onclick="closeHelpModal()" class="w-full btn-game bg-sky-500 hover:bg-sky-600 text-white font-display text-lg py-3 rounded-2xl mt-2">
+          Anladım, Hadi Başlayalım! 🚀
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OYUN MANTIK VE KODLAMA MOTORU (JAVASCRIPT) -->
+  <script>
+    /* =========================================================================
+       1. OYUN VERİLERİ: GENİŞLETİLMİŞ 10x7 HARİTA, 6 LİSANS SORUSU VE 6 GÖREV
+       ========================================================================= */
+    const COLS = 10;
+    const ROWS = 7;
+
+    // 10x7 Haritadaki engeller (x: sütun 0..9, y: satır 0..6)
+    // Son 3 bölümde döngü kullanımına uygun düz koridorlar bırakılmıştır.
+    const OBSTACLES = [
+      { x: 1, y: 6, icon: "🪨" },
+      { x: 2, y: 4, icon: "🌊" },
+      { x: 2, y: 3, icon: "🪨" },
+      { x: 0, y: 3, icon: "🌴" },
+      { x: 3, y: 4, icon: "🌊" },
+      { x: 5, y: 3, icon: "🪨" },
+      { x: 6, y: 3, icon: "🌊" },
+      { x: 7, y: 3, icon: "🪨" },
+      { x: 6, y: 2, icon: "🪨" },
+      { x: 7, y: 2, icon: "🌊" },
+      { x: 9, y: 4, icon: "🌴" },
+      { x: 0, y: 0, icon: "🌴" },
+      { x: 9, y: 6, icon: "🪨" }
+    ];
+
+    // Başlangıç noktası: Sol Alt (0, 6)
+    const START_POS = { x: 0, y: 6 };
+
+    // 6. Sınıf BTY Dersi - Kullanım Haklarına Göre 6 Lisans Türü ve 6 Kodlama Görevi
+    const LEVELS = [
+      {
+        id: 1,
+        licenseName: "Ücretsiz Yazılım",
+        shortName: "Ücretsiz",
+        icon: "🎁",
+        color: "bg-emerald-500",
+        requiresLoop: false,
+        question: "Herhangi bir ücret ödemeden indirip süresiz kullanabildiğimiz, ancak kaynak kodlarını değiştiremediğimiz yazılım lisans türü hangisidir?",
+        options: [
+          "Ücretsiz Yazılım (Freeware)",
+          "Lisanslı (Ücretli) Yazılım",
+          "Beta Yazılım"
+        ],
+        correctIndex: 0,
+        explanation: "Harika! Ücretsiz yazılımları (Freeware) para ödemeden kullanabilirsin, ancak kodlarını değiştiremezsin.",
+        hint: "İpucu: Para ödemeden kullanılabilen ama kodları kapalı olan yazılım türünü düşün!",
+        target: { x: 2, y: 5 },
+        missionText: "Robi'yi kayaya çarpmadan 1. İstasyon'a (🔑) en kısa yoldan götür!"
+      },
+      {
+        id: 2,
+        licenseName: "Lisanslı Yazılım",
+        shortName: "Lisanslı",
+        icon: "💳",
+        color: "bg-blue-500",
+        requiresLoop: false,
+        question: "Tüm özelliklerini yasal olarak kullanabilmek için belirli bir ücret ödeyip kullanım hakkı (lisans anahtarı) satın almamız gereken yazılımlara ne ad verilir?",
+        options: [
+          "Demo (Tanıtım) Yazılım",
+          "Lisanslı (Ücretli) Yazılım",
+          "Açık Kaynak Kodlu Yazılım"
+        ],
+        correctIndex: 1,
+        explanation: "Süper! Lisanslı yazılımlar ücret karşılığında yasal ve tam kullanım hakkı sunar.",
+        hint: "İpucu: Satın alınarak yasal anahtarla kullanılan yazılım hangisidir?",
+        target: { x: 2, y: 2 },
+        missionText: "Girdap ve kayanın etrafından dolaşıp 2. İstasyon'a (🔑) ulaş!"
+      },
+      {
+        id: 3,
+        licenseName: "Deneme Sürümü",
+        shortName: "Deneme",
+        icon: "⏳",
+        color: "bg-amber-500",
+        requiresLoop: false,
+        question: "Bir yazılımı satın almadan önce 15 veya 30 gün gibi belirli bir süre boyunca ücretsiz kullanmamıza izin veren, süre bitince ücret isteyen lisans türü hangisidir?",
+        options: [
+          "Ücretsiz Yazılım (Freeware)",
+          "Beta Yazılım",
+          "Deneme Sürümü (Shareware)"
+        ],
+        correctIndex: 2,
+        explanation: "Doğru! Deneme sürümlerini (Shareware) belirli bir süre ücretsiz deneyip beğenirsen satın alabilirsin.",
+        hint: "İpucu: Belirli bir gün sayısı boyunca 'denememize' izin veren sürüm!",
+        target: { x: 4, y: 4 },
+        missionText: "Engellere dikkat ederek 3. İstasyon'a (🔑) en kısa yoldan ulaş!"
+      },
+      {
+        id: 4,
+        licenseName: "Demo Yazılım",
+        shortName: "Demo",
+        icon: "🎮",
+        color: "bg-purple-500",
+        requiresLoop: true,
+        question: "Ücretli bir yazılımı satın almadan önce kullanıcılara tanıtmak amacıyla hazırlanan, ancak 'Kaydet' veya 'Yazdır' gibi bazı özellikleri kısıtlanmış olan ücretsiz tanıtım sürümüne ne denir?",
+        options: [
+          "Demo (Tanıtım) Yazılım",
+          "Açık Kaynak Kodlu Yazılım",
+          "Deneme Sürümü (Shareware)"
+        ],
+        correctIndex: 0,
+        explanation: "Tebrikler! Demo yazılımlar programın özelliklerini tanıtmak için kısıtlı olarak sunulur.",
+        hint: "İpucu: Bazı özellikleri kilitli olan 'tanıtım' sürümünün adı nedir?",
+        target: { x: 8, y: 3 },
+        missionText: "DÖNGÜ GÖREVİ 1: 🔁 Döngü bloğu kullanarak 4. İstasyon'a (🔑) ulaş!"
+      },
+      {
+        id: 5,
+        licenseName: "Beta Yazılım",
+        shortName: "Beta",
+        icon: "🧪",
+        color: "bg-rose-500",
+        requiresLoop: true,
+        question: "Henüz geliştirme aşamasında olan ve yazılımdaki hataları (bug) bulmak amacıyla gönüllü kullanıcıların test etmesi için yayınlanan yazılım türü hangisidir?",
+        options: [
+          "Lisanslı (Ücretli) Yazılım",
+          "Beta Yazılım",
+          "Demo Yazılım"
+        ],
+        correctIndex: 1,
+        explanation: "Bravo! Beta yazılımlar tam sürüm çıkmadan önce hataları yakalamak için test edilir.",
+        hint: "İpucu: Geliştiricilerin test aşamasında yayınladığı deneme/test sürümü!",
+        target: { x: 4, y: 1 },
+        missionText: "DÖNGÜ GÖREVİ 2: 🔁 Döngü bloğu ile engellerin üstünden 5. İstasyon'a (🔑) ulaş!"
+      },
+      {
+        id: 6,
+        licenseName: "Açık Kaynak Kodlu",
+        shortName: "Açık Kaynak",
+        icon: "🔓",
+        color: "bg-teal-500",
+        requiresLoop: true,
+        question: "Hem ücretsiz kullanılabilen hem de programın kaynak kodları herkese açık olduğu için geliştirilip değiştirilebilen lisans türü hangisidir? (Örn: Linux)",
+        options: [
+          "Ücretsiz Yazılım (Freeware)",
+          "Deneme Sürümü (Shareware)",
+          "Açık Kaynak Kodlu Yazılım"
+        ],
+        correctIndex: 2,
+        explanation: "Muhteşem! Açık kaynak kodlu yazılımları hem ücretsiz kullanabilir hem de kodlarını inceleyip geliştirebilirsin!",
+        hint: "İpucu: Kodları herkese 'açık' olan yazılım türünü seç!",
+        target: { x: 9, y: 0 }, // Sağ Üst: Lisans Adası!
+        missionText: "SON GÖREV: 🔁 Döngü bloğu kullanarak sağ üstteki Lisans Adası'na (🏝️) ulaş!"
+      }
+    ];
+
+    // Komut Görsel Tanımları
+    const COMMAND_META = {
+      UP:    { label: "Yukarı", icon: "⬆️", bg: "bg-sky-500", dx: 0, dy: -1 },
+      DOWN:  { label: "Aşağı",  icon: "⬇️", bg: "bg-indigo-500", dx: 0, dy: 1 },
+      LEFT:  { label: "Sola",   icon: "⬅️", bg: "bg-amber-500", dx: -1, dy: 0 },
+      RIGHT: { label: "Sağa",   icon: "➡️", bg: "bg-emerald-500", dx: 1, dy: 0 }
+    };
+
+    /* =========================================================================
+       2. OYUN DURUM DEĞİŞKENLERİ (STATE)
+       ========================================================================= */
+    let currentLevelIndex = 0; // 0 .. 5
+    let phase = "WELCOME";     // "WELCOME" | "QUESTION" | "CODING" | "RUNNING" | "LEVEL_DONE" | "VICTORY"
+    let playerPos = { ...START_POS };
+    let levelStartPos = { ...START_POS };
+    let commandQueue = [];     // Eleman yapısı: { dir: "UP"|"DOWN"|"LEFT"|"RIGHT", count: 1..6 }
+    let levelStars = [];       // Her bölümde kazanılan yıldızlar [3, 2, ...]
+    let score = 0;
+    let wrongAttemptsOnCurrentQ = 0;
+    let soundEnabled = true;
+    let synth = null;
+
+    /* =========================================================================
+       3. SES EFEKTLERİ (TONE.JS - DIŞ SES DOSYASI KULLANILMADAN)
+       ========================================================================= */
+    function initAudio() {
+      try {
+        if (!synth && typeof Tone !== "undefined") {
+          synth = new Tone.PolySynth(Tone.Synth).toDestination();
+          synth.volume.value = -8;
+        }
+        if (typeof Tone !== "undefined" && Tone.context.state !== "running") {
+          Tone.start();
+        }
+      } catch (err) {
+        // Ses başlatılamazsa sessiz devam et
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!synth) return;
+        const now = Tone.now();
+        if (type === "click") {
+          synth.triggerAttackRelease("C5", "32n", now);
+        } else if (type === "step") {
+          synth.triggerAttackRelease("E5", "16n", now);
+        } else if (type === "correct") {
+          synth.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+          synth.triggerAttackRelease("C6", "4n", now + 0.14);
+        } else if (type === "wrong") {
+          synth.triggerAttackRelease("A3", "8n", now);
+          synth.triggerAttackRelease("G3", "8n", now + 0.12);
+        } else if (type === "levelWin") {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.1);
+          synth.triggerAttackRelease("G5", "16n", now + 0.2);
+          synth.triggerAttackRelease("C6", "4n", now + 0.3);
+        } else if (type === "victory") {
+          const notes = ["C5", "E5", "G5", "C6", "G5", "C6"];
+          notes.forEach((n, idx) => {
+            synth.triggerAttackRelease(n, "8n", now + idx * 0.13);
+          });
+        }
+      } catch (e) {
+        // Ses hatasını yoksay
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("btn-sound").textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playSound("click");
+    }
+
+    /* =========================================================================
+       4. HARİTA VE ARAYÜZ ÇİZİMİ (RENDERING) + EN KISA YOL (BFS) HESAPLAYICI
+       ========================================================================= */
+    function isObstacle(x, y) {
+      return OBSTACLES.some(o => o.x === x && o.y === y);
+    }
+
+    // BFS Algoritması ile iki nokta arasındaki engelleri aşan en kısa adım sayısını hesaplar
+    function getShortestPathLength(start, goal) {
+      const queue = [{ x: start.x, y: start.y, dist: 0 }];
+      const visited = new Set([`${start.x},${start.y}`]);
+      const dirs = [
+        { dx: 0, dy: -1 },
+        { dx: 0, dy: 1 },
+        { dx: -1, dy: 0 },
+        { dx: 1, dy: 0 }
+      ];
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        if (curr.x === goal.x && curr.y === goal.y) return curr.dist;
+
+        for (const d of dirs) {
+          const nx = curr.x + d.dx;
+          const ny = curr.y + d.dy;
+          const key = `${nx},${ny}`;
+          if (
+            nx >= 0 && nx < COLS &&
+            ny >= 0 && ny < ROWS &&
+            !isObstacle(nx, ny) &&
+            !visited.has(key)
+          ) {
+            visited.add(key);
+            queue.push({ x: nx, y: ny, dist: curr.dist + 1 });
+          }
+        }
+      }
+      return 999;
+    }
+
+    function getTotalStars() {
+      return levelStars.reduce((acc, s) => acc + s, 0);
+    }
+
+    function renderBadges() {
+      const container = document.getElementById("license-badges");
+      container.innerHTML = "";
+      LEVELS.forEach((lvl, idx) => {
+        const unlocked = idx < levelStars.length;
+        const isCurrent = idx === currentLevelIndex && phase !== "VICTORY";
+        const earnedStars = unlocked ? levelStars[idx] : 0;
+        const starStr = unlocked ? "⭐".repeat(earnedStars) + "☆".repeat(3 - earnedStars) : "";
+
+        const badge = document.createElement("div");
+        badge.className = `rounded-xl p-2 flex items-center gap-2 border-2 transition-all ${
+          unlocked
+            ? "bg-white border-emerald-400 shadow-md"
+            : isCurrent
+            ? "bg-amber-50 border-amber-400 shadow-sm"
+            : "bg-white/60 border-white/50 opacity-70"
+        }`;
+        badge.innerHTML = `
+          <span class="text-lg sm:text-xl">${unlocked ? lvl.icon : "🔒"}</span>
+          <div class="overflow-hidden">
+            <p class="text-[10px] font-extrabold uppercase text-slate-400 leading-none">Lisans ${lvl.id}</p>
+            <p class="text-xs font-extrabold truncate ${unlocked ? "text-emerald-700" : "text-slate-600"}">
+              ${unlocked ? lvl.shortName : "Kilitli"}
+            </p>
+            ${unlocked ? `<p class="text-[10px] leading-none mt-0.5 text-amber-500">${starStr}</p>` : ""}
+          </div>
+        `;
+        container.appendChild(badge);
+      });
+    }
+
+    function renderGrid() {
+      const gridEl = document.getElementById("game-grid");
+      // Sprite elemanını koruyarak hücreleri yenile
+      const spriteEl = document.getElementById("player-sprite");
+      gridEl.innerHTML = "";
+
+      const activeLevel = LEVELS[Math.min(currentLevelIndex, LEVELS.length - 1)];
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const cell = document.createElement("div");
+          cell.dataset.x = x;
+          cell.dataset.y = y;
+
+          const obs = OBSTACLES.find(o => o.x === x && o.y === y);
+          const isIsland = (x === COLS - 1 && y === 0);
+          const isStart = (x === START_POS.x && y === START_POS.y);
+          const isActiveTarget = (
+            phase !== "VICTORY" &&
+            activeLevel.target.x === x &&
+            activeLevel.target.y === y
+          );
+
+          // Tamamlanmış istasyon mu?
+          const completedLevel = LEVELS.find(
+            (lvl, idx) => idx < levelStars.length && lvl.target.x === x && lvl.target.y === y
+          );
+
+          let cellClass = "grid-cell flex items-center justify-center text-base sm:text-xl select-none ";
+          let innerHTML = "";
+
+          if (obs) {
+            cellClass += "cell-obstacle";
+            innerHTML = `<span class="drop-shadow">${obs.icon}</span>`;
+          } else if (isIsland) {
+            cellClass += isActiveTarget ? "cell-island cell-active-target" : "cell-island";
+            innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-none">
+                <span class="text-lg sm:text-2xl drop-shadow">🏝️</span>
+                <span class="text-[7px] sm:text-[9px] font-extrabold text-white bg-emerald-800/80 px-1 rounded mt-0.5">ADASI</span>
+              </div>
+            `;
+          } else if (isActiveTarget) {
+            cellClass += "cell-active-target";
+            innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-none">
+                <span class="text-base sm:text-xl">🔑</span>
+                <span class="text-[8px] font-extrabold text-amber-950">${activeLevel.id}</span>
+              </div>
+            `;
+          } else if (completedLevel) {
+            cellClass += "bg-emerald-200/75 border-2 border-emerald-400";
+            innerHTML = `<span class="text-sm sm:text-lg" title="${completedLevel.licenseName}">${completedLevel.icon}</span>`;
+          } else if (isStart) {
+            cellClass += "cell-path";
+            innerHTML = `<span class="text-[8px] sm:text-[9px] font-extrabold text-white/90 bg-sky-900/40 px-1 py-0.5 rounded">BAŞLA</span>`;
+          } else {
+            cellClass += "cell-path";
+          }
+
+          cell.className = cellClass;
+          cell.innerHTML = innerHTML;
+          gridEl.appendChild(cell);
+        }
+      }
+
+      // Karakteri tekrar en üste ekle ve konumlandır
+      gridEl.appendChild(spriteEl);
+      positionPlayerSprite();
+    }
+
+    function positionPlayerSprite() {
+      const gridEl = document.getElementById("game-grid");
+      const spriteEl = document.getElementById("player-sprite");
+      const targetCell = gridEl.querySelector(`.grid-cell[data-x="${playerPos.x}"][data-y="${playerPos.y}"]`);
+      if (!targetCell) return;
+
+      spriteEl.style.width = `${targetCell.offsetWidth}px`;
+      spriteEl.style.height = `${targetCell.offsetHeight}px`;
+      spriteEl.style.transform = `translate(${targetCell.offsetLeft}px, ${targetCell.offsetTop}px)`;
+    }
+
+    // Pencere boyutu değişince karakteri hücreye hizala
+    window.addEventListener("resize", () => {
+      positionPlayerSprite();
+    });
+
+    function updateHeaderAndControls() {
+      document.getElementById("header-progress").textContent =
+        phase === "VICTORY" ? "6 / 6" : `${currentLevelIndex + 1} / ${LEVELS.length}`;
+      document.getElementById("header-score").textContent = score;
+      document.getElementById("header-stars").textContent = `${getTotalStars()} / ${LEVELS.length * 3}`;
+
+      const phaseBadge = document.getElementById("phase-badge");
+      const loopReqBadge = document.getElementById("loop-req-badge");
+      const missionText = document.getElementById("mission-instruction");
+      const reopenBtn = document.getElementById("btn-reopen-question");
+      const codingSubtitle = document.getElementById("coding-subtitle");
+      const loopPanel = document.getElementById("loop-panel");
+      const loopHintTag = document.getElementById("loop-hint-tag");
+
+      const codingEnabled = (phase === "CODING");
+      ["cmd-up", "cmd-down", "cmd-left", "cmd-right", "loop-count", "loop-dir", "btn-add-loop"].forEach(id => {
+        document.getElementById(id).disabled = !codingEnabled;
+      });
+      document.getElementById("btn-clear").disabled = !codingEnabled || commandQueue.length === 0;
+      document.getElementById("btn-undo").disabled = !codingEnabled || commandQueue.length === 0;
+      document.getElementById("btn-run").disabled = !codingEnabled || commandQueue.length === 0;
+
+      const activeLevel = LEVELS[Math.min(currentLevelIndex, LEVELS.length - 1)];
+      if (phase === "CODING" && activeLevel.requiresLoop) {
+        loopReqBadge.classList.remove("hidden");
+        loopPanel.classList.add("ring-2", "ring-fuchsia-400");
+        loopHintTag.textContent = "⚠️ Bu bölümde DÖNGÜ ŞART!";
+      } else {
+        loopReqBadge.classList.add("hidden");
+        loopPanel.classList.remove("ring-2", "ring-fuchsia-400");
+        loopHintTag.textContent = "Son 3 bölümde zorunlu!";
+      }
+
+      if (phase === "WELCOME") {
+        phaseBadge.className = "px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-sky-100 text-sky-800 border border-sky-300";
+        phaseBadge.textContent = "👋 Hoş Geldin";
+        missionText.textContent = "Başlamak için yönergeyi oku!";
+        reopenBtn.classList.add("hidden");
+        codingSubtitle.textContent = "Hazır olduğunda ilk lisans sorusuyla başlayacağız.";
+      } else if (phase === "QUESTION") {
+        phaseBadge.className = "px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-300";
+        phaseBadge.textContent = "🔒 Soru Aşaması";
+        missionText.textContent = `${currentLevelIndex + 1}. Lisans sorusunu bilerek kodlama görevini aç!`;
+        reopenBtn.classList.remove("hidden");
+        codingSubtitle.textContent = "Önce lisans sorusunu doğru cevapla.";
+      } else if (phase === "CODING") {
+        const lvl = LEVELS[currentLevelIndex];
+        phaseBadge.className = "px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-emerald-100 text-emerald-800 border border-emerald-300";
+        phaseBadge.textContent = `💻 Kodlama Görevi ${lvl.id}`;
+        missionText.textContent = lvl.missionText;
+        reopenBtn.classList.add("hidden");
+        codingSubtitle.textContent = lvl.requiresLoop
+          ? "En kısa yol + 🔁 Döngü bloğu ile 3 yıldız kazan!"
+          : "En kısa yoldan çözerek 3 yıldız kazan!";
+      } else if (phase === "RUNNING") {
+        phaseBadge.className = "px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-sky-100 text-sky-800 border border-sky-300";
+        phaseBadge.textContent = "⚡ Kod Çalışıyor...";
+        reopenBtn.classList.add("hidden");
+      } else if (phase === "VICTORY") {
+        phaseBadge.className = "px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-amber-400 text-amber-950";
+        phaseBadge.textContent = "🏆 Lisans Adası!";
+        missionText.textContent = "Tüm lisans görevlerini başarıyla tamamladın!";
+        reopenBtn.classList.add("hidden");
+      }
+
+      renderBadges();
+    }
+
+    /* =========================================================================
+       5. GİRİŞ PENCERESİ VE POP-UP SORU SİSTEMİ
+       ========================================================================= */
+    function openWelcomeModal() {
+      const modal = document.getElementById("welcome-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function startJourneyFromWelcome() {
+      playSound("click");
+      const modal = document.getElementById("welcome-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      phase = "QUESTION";
+      updateHeaderAndControls();
+      openQuestionModal();
+    }
+
+    function openQuestionModal() {
+      if (phase !== "QUESTION") return;
+      const lvl = LEVELS[currentLevelIndex];
+      wrongAttemptsOnCurrentQ = 0;
+
+      document.getElementById("q-icon").textContent = lvl.icon;
+      document.getElementById("q-badge").textContent = `Lisans Sorusu ${lvl.id} / ${LEVELS.length}`;
+      document.getElementById("q-text").textContent = lvl.question;
+
+      const optionsEl = document.getElementById("q-options");
+      optionsEl.innerHTML = "";
+      const letters = ["A", "B", "C"];
+
+      lvl.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "btn-game w-full text-left bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-400 rounded-2xl p-3.5 sm:p-4 font-bold text-slate-800 flex items-center gap-3 transition";
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-800 font-display font-bold flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span class="text-sm sm:text-base">${optText}</span>
+        `;
+        btn.onclick = () => checkAnswer(idx, btn);
+        optionsEl.appendChild(btn);
+      });
+
+      const qFeedback = document.getElementById("q-feedback");
+      qFeedback.classList.add("hidden");
+      document.getElementById("btn-start-coding").classList.add("hidden");
+
+      const modal = document.getElementById("question-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeQuestionModal() {
+      const modal = document.getElementById("question-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function checkAnswer(selectedIdx, btnElement) {
+      const lvl = LEVELS[currentLevelIndex];
+      const qFeedback = document.getElementById("q-feedback");
+      const allBtns = document.querySelectorAll("#q-options button");
+
+      if (selectedIdx === lvl.correctIndex) {
+        // Doğru cevap!
+        playSound("correct");
+        const earned = Math.max(50, 100 - wrongAttemptsOnCurrentQ * 25);
+        score += earned;
+        document.getElementById("header-score").textContent = score;
+
+        // Tüm seçenekleri kilitle ve doğruyu vurgula
+        allBtns.forEach(b => b.disabled = true);
+        btnElement.classList.remove("bg-slate-50", "border-slate-200");
+        btnElement.classList.add("bg-emerald-100", "border-emerald-500", "text-emerald-900");
+
+        qFeedback.className = "mt-4 p-4 rounded-2xl text-sm font-bold border bg-emerald-50 border-emerald-300 text-emerald-800";
+        qFeedback.innerHTML = `✅ <strong>Doğru Cevap! (+${earned} Puan)</strong><br>${lvl.explanation}`;
+        qFeedback.classList.remove("hidden");
+
+        document.getElementById("btn-start-coding").classList.remove("hidden");
+      } else {
+        // Yanlış cevap - Cesaretlendirici geri bildirim ve tekrar deneme hakkı
+        playSound("wrong");
+        wrongAttemptsOnCurrentQ++;
+        btnElement.classList.add("animate-shake", "bg-rose-50", "border-rose-400", "text-rose-800");
+        btnElement.disabled = true;
+
+        qFeedback.className = "mt-4 p-3.5 rounded-2xl text-sm font-bold border bg-rose-50 border-rose-300 text-rose-800";
+        qFeedback.innerHTML = `❌ <strong>Tam değil, tekrar dene!</strong> ${lvl.hint}`;
+        qFeedback.classList.remove("hidden");
+      }
+    }
+
+    function startCodingPhase() {
+      playSound("click");
+      closeQuestionModal();
+      phase = "CODING";
+      commandQueue = [];
+      hideFeedback();
+      renderCodeQueue();
+      updateHeaderAndControls();
+      renderGrid();
+    }
+
+    /* =========================================================================
+       6. BLOK KODLAMA İŞLEMLERİ (TEK ADIM + DÖNGÜ BLOĞU, SİL, ÇALIŞTIR)
+       ========================================================================= */
+    function addCommand(cmdType, count = 1) {
+      if (phase !== "CODING") return;
+      if (commandQueue.length >= 18) {
+        showFeedback("En fazla 18 komut bloğu ekleyebilirsin!", "warning");
+        return;
+      }
+      playSound("click");
+      commandQueue.push({ dir: cmdType, count: count });
+      hideFeedback();
+      renderCodeQueue();
+      updateHeaderAndControls();
+    }
+
+    function addLoopCommand() {
+      if (phase !== "CODING") return;
+      const count = parseInt(document.getElementById("loop-count").value, 10) || 2;
+      const dir = document.getElementById("loop-dir").value || "RIGHT";
+      addCommand(dir, count);
+    }
+
+    function removeCommandAt(index) {
+      if (phase !== "CODING") return;
+      playSound("click");
+      commandQueue.splice(index, 1);
+      renderCodeQueue();
+      updateHeaderAndControls();
+    }
+
+    function undoCommand() {
+      if (phase !== "CODING" || commandQueue.length === 0) return;
+      playSound("click");
+      commandQueue.pop();
+      renderCodeQueue();
+      updateHeaderAndControls();
+    }
+
+    function clearCommands() {
+      if (phase !== "CODING" || commandQueue.length === 0) return;
+      playSound("click");
+      commandQueue = [];
+      hideFeedback();
+      renderCodeQueue();
+      updateHeaderAndControls();
+    }
+
+    function renderCodeQueue(runningIndex = -1, runningSubStep = 0) {
+      const queueEl = document.getElementById("code-queue");
+      const totalSteps = commandQueue.reduce((sum, item) => sum + item.count, 0);
+      document.getElementById("step-counter").textContent = `${commandQueue.length} Blok (${totalSteps} Adım)`;
+
+      if (commandQueue.length === 0) {
+        queueEl.innerHTML = `<p class="w-full text-center text-slate-400 text-sm font-semibold my-auto">Henüz komut eklenmedi...</p>`;
+        return;
+      }
+
+      queueEl.innerHTML = "";
+      commandQueue.forEach((item, idx) => {
+        const meta = COMMAND_META[item.dir];
+        const isLoop = item.count > 1;
+        const block = document.createElement("button");
+        block.type = "button";
+        block.title = "Bu bloğu silmek için tıkla";
+        const bgClass = isLoop
+          ? "bg-gradient-to-r from-fuchsia-600 to-purple-600 border border-fuchsia-300"
+          : meta.bg;
+
+        block.className = `${bgClass} text-white font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl shadow flex items-center gap-1.5 transition ${
+          idx === runningIndex ? "code-block-running" : "hover:opacity-90"
+        }`;
+
+        if (isLoop) {
+          const progressTxt = idx === runningIndex && runningSubStep > 0 ? ` (${runningSubStep}/${item.count})` : "";
+          block.innerHTML = `<span class="opacity-80 text-[11px]">${idx + 1}.</span><span>🔁 ${item.count}x</span><span>${meta.icon}</span><span>${meta.label}${progressTxt}</span>`;
+        } else {
+          block.innerHTML = `<span class="opacity-75 text-[11px]">${idx + 1}.</span><span>${meta.icon}</span><span>${meta.label}</span>`;
+        }
+
+        block.onclick = () => removeCommandAt(idx);
+        queueEl.appendChild(block);
+      });
+    }
+
+    function showFeedback(message, type = "info") {
+      const box = document.getElementById("feedback-box");
+      const icon = document.getElementById("feedback-icon");
+      const text = document.getElementById("feedback-text");
+
+      box.classList.remove("hidden", "bg-rose-50", "border-rose-300", "text-rose-800", "bg-emerald-50", "border-emerald-300", "text-emerald-800", "bg-amber-50", "border-amber-300", "text-amber-800");
+
+      if (type === "error") {
+        box.classList.add("bg-rose-50", "border-rose-300", "text-rose-800");
+        icon.textContent = "💥";
+      } else if (type === "success") {
+        box.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-800");
+        icon.textContent = "🎉";
+      } else {
+        box.classList.add("bg-amber-50", "border-amber-300", "text-amber-800");
+        icon.textContent = "💡";
+      }
+
+      text.textContent = message;
+    }
+
+    function hideFeedback() {
+      document.getElementById("feedback-box").classList.add("hidden");
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function runCode() {
+      if (phase !== "CODING" || commandQueue.length === 0) return;
+
+      phase = "RUNNING";
+      hideFeedback();
+      updateHeaderAndControls();
+
+      const activeLevel = LEVELS[currentLevelIndex];
+      const shortestSteps = getShortestPathLength(levelStartPos, activeLevel.target);
+      const botInner = document.getElementById("bot-inner");
+      let crashed = false;
+      let crashReason = "";
+      let reachedTarget = false;
+      let stepsTaken = 0;
+      let usedLoop = false;
+
+      outerLoop:
+      for (let i = 0; i < commandQueue.length; i++) {
+        const item = commandQueue[i];
+        const cmd = COMMAND_META[item.dir];
+        if (item.count > 1) usedLoop = true;
+
+        for (let step = 1; step <= item.count; step++) {
+          renderCodeQueue(i, item.count > 1 ? step : 0);
+          const nextX = playerPos.x + cmd.dx;
+          const nextY = playerPos.y + cmd.dy;
+
+          // Harita sınırı kontrolü
+          if (nextX < 0 || nextX >= COLS || nextY < 0 || nextY >= ROWS) {
+            crashed = true;
+            crashReason = "Eyvah! Haritanın dışına çıktın. Kodunu kontrol edip tekrar dene!";
+            break outerLoop;
+          }
+
+          // Engel kontrolü
+          if (isObstacle(nextX, nextY)) {
+            crashed = true;
+            crashReason = "Eyvah! Bir engele çarptın! Engelin etrafından dolaşmayı dene.";
+            break outerLoop;
+          }
+
+          // Geçerli adım: Karakteri hareket ettir
+          playerPos.x = nextX;
+          playerPos.y = nextY;
+          stepsTaken++;
+          positionPlayerSprite();
+          playSound("step");
+          await sleep(380);
+
+          // Hedefe ulaştıysa görevi hemen tamamla
+          if (playerPos.x === activeLevel.target.x && playerPos.y === activeLevel.target.y) {
+            reachedTarget = true;
+            break outerLoop;
+          }
+        }
+      }
+
+      renderCodeQueue(-1, 0);
+
+      // Sonucu değerlendir
+      if (crashed) {
+        playSound("wrong");
+        botInner.classList.add("animate-shake");
+        showFeedback(crashReason, "error");
+        await sleep(650);
+        botInner.classList.remove("animate-shake");
+
+        // Karakteri bu görevin başlangıç noktasına geri döndür
+        playerPos = { ...levelStartPos };
+        positionPlayerSprite();
+        phase = "CODING";
+        updateHeaderAndControls();
+        return;
+      }
+
+      if (reachedTarget) {
+        // GÖREV BAŞARILI! Yıldız hesaplaması:
+        // En kısa yol => 3 yıldız, diğer tüm çözümler => 2 yıldız.
+        // Son 3 bölümde döngü kullanılmadıysa 1 yıldız eksik verilir!
+        const isShortest = stepsTaken <= shortestSteps;
+        let earnedStars = isShortest ? 3 : 2;
+        let loopPenalty = false;
+
+        if (activeLevel.requiresLoop && !usedLoop) {
+          earnedStars = Math.max(1, earnedStars - 1);
+          loopPenalty = true;
+        }
+
+        levelStars.push(earnedStars);
+        score += earnedStars * 50;
+        levelStartPos = { ...playerPos };
+        commandQueue = [];
+        renderCodeQueue();
+
+        phase = "LEVEL_DONE";
+        playSound(currentLevelIndex === LEVELS.length - 1 ? "victory" : "levelWin");
+        updateHeaderAndControls();
+        renderGrid();
+
+        if (currentLevelIndex === LEVELS.length - 1) {
+          launchConfetti();
+        }
+
+        openStarModal(activeLevel, earnedStars, stepsTaken, shortestSteps, isShortest, usedLoop, loopPenalty);
+      } else {
+        // Çarpmadı ama hedefe de ulaşamadı
+        playSound("wrong");
+        showFeedback("Hedefe henüz ulaşamadın! Biraz daha adım ekleyerek tekrar dene.", "warning");
+        await sleep(650);
+        playerPos = { ...levelStartPos };
+        positionPlayerSprite();
+        phase = "CODING";
+        updateHeaderAndControls();
+      }
+    }
+
+    /* =========================================================================
+       7. YILDIZ DEĞERLENDİRME, ZAFER EKRANI, KONFETİ VE YARDIM PENCERELERİ
+       ========================================================================= */
+    function openStarModal(level, earnedStars, stepsTaken, shortestSteps, isShortest, usedLoop, loopPenalty) {
+      document.getElementById("star-modal-badge").textContent = `${level.id}. Görev Tamamlandı • ${level.licenseName}`;
+      document.getElementById("star-modal-title").textContent =
+        earnedStars === 3 ? "Mükemmel! 3 Yıldız!" : earnedStars === 2 ? "Harika! 2 Yıldız!" : "Görev Tamamlandı! 1 Yıldız";
+
+      const starsEl = document.getElementById("star-modal-stars");
+      starsEl.innerHTML = "";
+      for (let i = 1; i <= 3; i++) {
+        const span = document.createElement("span");
+        if (i <= earnedStars) {
+          span.textContent = "⭐";
+          span.className = "star-earned inline-block";
+          span.style.animationDelay = `${(i - 1) * 0.15}s`;
+        } else {
+          span.textContent = "☆";
+          span.className = "text-slate-300 inline-block";
+        }
+        starsEl.appendChild(span);
+      }
+
+      let desc = "";
+      if (isShortest && !loopPenalty) {
+        desc = "Hedefe en kısa yoldan ulaştın ve tam 3 yıldız kazandın! 🎉";
+      } else if (!isShortest && !loopPenalty) {
+        desc = "Hedefe başarıyla ulaştın! En kısa yoldan gitseydin 3 yıldız alabilirdin.";
+      } else if (loopPenalty) {
+        desc = "Hedefe ulaştın ancak bu bölümde 🔁 Döngü bloğu kullanmadığın için 1 yıldız eksik aldın!";
+      }
+      document.getElementById("star-modal-desc").textContent = desc;
+
+      const detailsEl = document.getElementById("star-modal-details");
+      let loopLine = "";
+      if (level.requiresLoop) {
+        loopLine = usedLoop
+          ? `<p class="text-emerald-700">🔁 Döngü Şartı: Başarıyla kullanıldı! ✅</p>`
+          : `<p class="text-rose-600">🔁 Döngü Şartı: Kullanılmadı (-1 Yıldız) ⚠️</p>`;
+      }
+      detailsEl.innerHTML = `
+        <p>👣 Senin Adım Sayın: <span class="text-sky-700">${stepsTaken} adım</span> • En Kısa Yol: <span class="text-emerald-700">${shortestSteps} adım</span></p>
+        ${loopLine}
+        <p class="text-amber-600">🏅 Kazanılan Kodlama Puanı: +${earnedStars * 50} Puan</p>
+      `;
+
+      const btnContinue = document.getElementById("btn-star-continue");
+      btnContinue.textContent =
+        currentLevelIndex === LEVELS.length - 1
+          ? "🏝️ Lisans Adası Ödülünü Gör!"
+          : `Sonraki Lisans Sorusuna Geç (${currentLevelIndex + 2}/6) ➡️`;
+
+      const modal = document.getElementById("star-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function continueAfterStarModal() {
+      playSound("click");
+      const modal = document.getElementById("star-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+
+      if (currentLevelIndex === LEVELS.length - 1) {
+        phase = "VICTORY";
+        updateHeaderAndControls();
+        renderGrid();
+        openVictoryModal();
+      } else {
+        currentLevelIndex++;
+        phase = "QUESTION";
+        updateHeaderAndControls();
+        renderGrid();
+        openQuestionModal();
+      }
+    }
+
+    function openVictoryModal() {
+      document.getElementById("final-score").textContent = score;
+      document.getElementById("final-stars").textContent = `${getTotalStars()} / ${LEVELS.length * 3} ⭐`;
+      const summaryEl = document.getElementById("victory-summary");
+      summaryEl.innerHTML = "";
+
+      LEVELS.forEach((lvl, idx) => {
+        const s = levelStars[idx] || 0;
+        const card = document.createElement("div");
+        card.className = "bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-start gap-2.5";
+        card.innerHTML = `
+          <span class="text-2xl">${lvl.icon}</span>
+          <div class="w-full">
+            <div class="flex items-center justify-between">
+              <p class="font-extrabold text-sm text-sky-900">${lvl.licenseName}</p>
+              <span class="text-xs text-amber-500">${"⭐".repeat(s)}${"☆".repeat(3 - s)}</span>
+            </div>
+            <p class="text-xs text-slate-600 font-semibold mt-0.5">${lvl.explanation.replace(/^[^!]+!\s*/, "")}</p>
+          </div>
+        `;
+        summaryEl.appendChild(card);
+      });
+
+      const modal = document.getElementById("victory-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function launchConfetti() {
+      const colors = ["#facc15", "#4ade80", "#38bdf8", "#f472b6", "#fb923c", "#a78bfa"];
+      for (let i = 0; i < 65; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = `${2 + Math.random() * 2.5}s`;
+        piece.style.animationDelay = `${Math.random() * 0.6}s`;
+        piece.style.borderRadius = Math.random() > 0.5 ? "50%" : "2px";
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 5200);
+      }
+    }
+
+    function openHelpModal() {
+      playSound("click");
+      const modal = document.getElementById("help-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeHelpModal() {
+      playSound("click");
+      const modal = document.getElementById("help-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function restartGame() {
+      playSound("click");
+      document.getElementById("victory-modal").classList.add("hidden");
+      document.getElementById("victory-modal").classList.remove("flex");
+
+      currentLevelIndex = 0;
+      phase = "QUESTION";
+      playerPos = { ...START_POS };
+      levelStartPos = { ...START_POS };
+      commandQueue = [];
+      levelStars = [];
+      score = 0;
+
+      hideFeedback();
+      renderCodeQueue();
+      renderGrid();
+      updateHeaderAndControls();
+      openQuestionModal();
+    }
+
+    /* =========================================================================
+       8. OYUNU BAŞLAT (WINDOW ONLOAD)
+       ========================================================================= */
+    window.onload = function () {
+      renderGrid();
+      renderCodeQueue();
+      updateHeaderAndControls();
+      // Oyun açılışında önce öğrenci yönergesi ve kodlamanın önemini anlatan pop-up'ı aç
+      setTimeout(() => {
+        openWelcomeModal();
+      }, 300);
+    };
+  </script>
+</body>
+</html>
